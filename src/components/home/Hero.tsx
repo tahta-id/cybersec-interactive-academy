@@ -108,7 +108,7 @@ function HeroTerminal() {
                 <span className="text-[9px] font-semibold uppercase tracking-wider text-emerald-300">
                   401 Unauthorized
                 </span>
-                <span className="text-[9px] text-emerald-300/60">
+                <span className="text-[9px] text-emerald-300">
                   parameterized
                 </span>
               </div>

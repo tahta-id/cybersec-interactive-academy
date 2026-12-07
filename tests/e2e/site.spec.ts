@@ -207,6 +207,10 @@ test("serious and critical axe violations are absent on every public route", asy
 
   for (const route of pages) {
     await page.goto(route, { waitUntil: "networkidle" });
+    await page.addStyleTag({
+      content:
+        "*,*::before,*::after{animation:none!important;transition:none!important;}",
+    });
     await page.addScriptTag({ content: axeSource });
     const violations = await page.evaluate(async () => {
       type Violation = {
