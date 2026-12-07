@@ -43,7 +43,8 @@ Sebelum membuka pull request:
 
 ## Deploy
 
-Deployment GitHub Pages dilakukan oleh `.github/workflows/deploy-pages.yml` pada
-push ke `main`; konfigurasi Pages repository harus memakai **GitHub Actions**.
-Deployment manual juga tersedia melalui `npm run deploy:pages`, tergantung
-konfigurasi remote Pages.
+Deployment manual tersedia melalui `npm run deploy:pages`. Workflow
+`.github/workflows/deploy-pages.yml` disertakan untuk auto-deploy pada push ke
+`main`, tetapi perlu `workflow` scope pada GitHub CLI/token, commit workflow,
+dan konfigurasi Pages repository memakai **GitHub Actions**. Saat ini deployment
+live dapat menggunakan source `gh-pages` + deployment manual.

@@ -90,7 +90,7 @@ export async function generateMetadata({
       url: canonical,
       images: [
         {
-          url: "/opengraph-image",
+          url: "/opengraph-image.png",
           width: 1200,
           height: 630,
           alt: `CyberSec Interactive Academy — ${module.title}`,
@@ -101,7 +101,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: module.title,
       description: module.summary,
-      images: ["/opengraph-image"],
+      images: ["/opengraph-image.png"],
     },
     alternates: {
       canonical,

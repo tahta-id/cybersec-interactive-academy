@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     locale: "id_ID",
     images: [
       {
-        url: "/opengraph-image",
+        url: "/opengraph-image.png",
         width: 1200,
         height: 630,
         alt: "CyberSec Interactive Academy — Semua Modul",
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     title: "Semua Modul CyberSec Interactive Academy",
     description:
       "Jelajahi 12 modul keamanan siber dari level Pemula hingga Mahir.",
-    images: ["/opengraph-image"],
+    images: ["/opengraph-image.png"],
   },
 };
 

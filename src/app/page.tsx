@@ -25,6 +25,14 @@ export const metadata: Metadata = {
     url: "/",
     type: "website",
     locale: "id_ID",
+    images: [
+      {
+        url: "/opengraph-image.png",
+        width: 1200,
+        height: 630,
+        alt: "CyberSec Interactive Academy — kurikulum keamanan siber Indonesia",
+      },
+    ],
   },
 };
 

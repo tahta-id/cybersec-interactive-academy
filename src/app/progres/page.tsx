@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     locale: "id_ID",
     images: [
       {
-        url: "/opengraph-image",
+        url: "/opengraph-image.png",
         width: 1200,
         height: 630,
         alt: "CyberSec Interactive Academy — Dasbor Progres",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     title: "Dasbor Progres CyberSec Interactive Academy",
     description:
       "Pantau modul selesai, soal lemah, pencapaian, dan langkah belajar berikutnya.",
-    images: ["/opengraph-image"],
+    images: ["/opengraph-image.png"],
   },
 };
 

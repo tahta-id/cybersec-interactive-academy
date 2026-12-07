@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     locale: "id_ID",
     images: [
       {
-        url: "/opengraph-image",
+        url: "/opengraph-image.png",
         width: 1200,
         height: 630,
         alt: "CyberSec Interactive Academy — Lab SQL Injection Docker",
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     title: "Lab SQL Injection Docker",
     description:
       "Jalankan lab SQL injection lokal yang terisolasi dengan pembandingan endpoint rentan dan aman.",
-    images: ["/opengraph-image"],
+    images: ["/opengraph-image.png"],
   },
 };
 
