@@ -43,8 +43,9 @@ Sebelum membuka pull request:
 
 ## Deploy
 
-Deployment manual tersedia melalui `npm run deploy:pages`. Workflow
-`.github/workflows/deploy-pages.yml` disertakan untuk auto-deploy pada push ke
-`main`, tetapi perlu `workflow` scope pada GitHub CLI/token, commit workflow,
-dan konfigurasi Pages repository memakai **GitHub Actions**. Saat ini deployment
-live dapat menggunakan source `gh-pages` + deployment manual.
+Deployment GitHub Pages dilakukan otomatis oleh
+`.github/workflows/deploy-pages.yml` pada push ke `main`. Pipeline menjalankan
+unit test, production build, Playwright + axe, security audit, static export,
+dan deploy. Repository Pages memakai **GitHub Actions**; deployment source
+`gh-pages` tidak dipakai lagi. Deployment manual hanya tersedia melalui
+`npm run deploy:pages` bila repository diset ke source `gh-pages`.
