@@ -21,6 +21,11 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
+  openGraph: {
+    url: "/",
+    type: "website",
+    locale: "id_ID",
+  },
 };
 
 const MARQUEE_TOPICS = [

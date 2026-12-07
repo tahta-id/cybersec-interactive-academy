@@ -16,8 +16,9 @@ Lengkap** dengan Next.js App Router, Tailwind CSS, dan MDX.
 - **Lab SQL injection di peramban** yang membandingkan string interpolation
   dengan parameterized query, sepenuhnya lokal dan memakai data fiktif.
 - **CodeDiffViewer** untuk membaca kode rentan dan perbaikannya berdampingan.
-- **Progres lokal** tanpa akun: modul selesai, skor kuis, level tuntas,
-  pencapaian, dan rekomendasi modul berikutnya.
+- **Checkpoint praktik terkendali per modul** + **referensi resmi dan lanjutan**.
+- **Progres lokal** tanpa akun: modul selesai, skor kuis, soal lemah, level
+  tuntas, pencapaian, rekomendasi modul berikutnya, dan ekspor progres JSON.
 - **Peta jalan kurikulum** tiga tingkat yang terhubung ke dasbor progres.
 - **Lab Docker opsional** dengan container non-root, read-only filesystem,
   `cap_drop: ALL`, `no-new-privileges`, dan publish port hanya ke `127.0.0.1`.
@@ -34,6 +35,7 @@ Lengkap** dengan Next.js App Router, Tailwind CSS, dan MDX.
 | Font | Fontsource variable: Inter, Space Grotesk, JetBrains Mono |
 | Progres | `localStorage` + custom events |
 | Lab | Flask 3, SQLite, Gunicorn, Docker Compose |
+| Test | Vitest, Playwright, axe-core |
 
 > `package.json` menyatukan PostCSS ke 8.5.x melalui `overrides` agar tidak
 > memakai 8.4.31 bawaan Next 15 yang memiliki advisory build-time. Tinjau ulang
@@ -57,6 +59,25 @@ npm run build
 npm start
 ```
 
+## Pengujian
+
+```bash
+npm test                 # unit + integration test
+npm run test:e2e         # seluruh rute, SEO, kuis, progres, mobile, axe
+npm run build            # type checking + production build
+npm audit --audit-level=high
+```
+
+Install browser Playwright bila perlu:
+
+```bash
+npx playwright install chromium
+```
+
+Di mesin Windows, `PW_EXECUTABLE_PATH` dapat diarahkan ke Microsoft Edge atau
+Chrome yang sudah terpasang. `npm run test:e2e` menjalankan production server
+sendiri pada port 3000 atau menggunakan server lokal yang sudah berjalan.
+
 ## Struktur proyek
 
 ```text
@@ -76,6 +97,7 @@ npm start
 │   ├── hooks/useProgress.ts
 │   ├── lib/
 │   │   ├── modules.ts        # metadata 12 modul + 48 soal
+│   │   ├── module-resources.ts # praktik + sumber resmi per modul
 │   │   ├── progress.ts       # baca/tulis localStorage
 │   │   └── utils.ts
 │   └── mdx-components.tsx    # registri komponen MDX
@@ -133,7 +155,8 @@ dihentikan.
 2. Buat berkas MDX di `content/modules/` dengan slug yang sama.
 3. Daftarkan komponen MDX pada `src/app/modules/[slug]/page.tsx` di
    `MODULE_CONTENT`.
-4. Gunakan komponen yang sudah tersedia:
+4. Update checkpoint praktik + referensi pada `src/lib/module-resources.ts`.
+5. Gunakan komponen yang sudah tersedia:
 
 ```mdx
 <Callout type="warning" title="Etika">
@@ -155,6 +178,11 @@ Progres disimpan di `localStorage` dengan kunci
 `cybersec-academy:progress:v1`. Tidak ada backend, akun, cookie pelacak, atau
 pengiriman data ke server. Membersihkan data situs atau memakai mode privat akan
 mengulang progres dari awal.
+
+Progres mencakup modul selesai, skor, percobaan kuis, hitungan soal yang pernah
+salah, pencapaian, dan rekomendasi. Format v1 membaca data lama dengan field
+baru kosong. **Ekspor progres JSON** membuat salinan lokal; tidak ada sinkronisasi
+cloud otomatis atau sertifikat terverifikasi eksternal.
 
 ## Deployment
 
@@ -186,8 +214,32 @@ Setel `NEXT_PUBLIC_SITE_URL` (lihat `.env.example`) ke URL publik agar canonical
 Open Graph, dan `sitemap.xml` memakai alamat yang benar. Tanpa variabel itu,
 nilai fallback adalah `http://localhost:3000`.
 
+### Security headers
+
+- Meta CSP + `Referrer-Policy` di layout melindungi baseline, termasuk GitHub Pages.
+- **Vercel**: `vercel.json`
+- **Netlify**: `netlify.toml`
+- **Cloudflare Pages / Netlify `_headers`**: `public/_headers`
+- Konfigurasi tersebut menambahkan CSP HTTP, `frame-ancestors`, `X-Frame-Options`,
+  `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`,
+  `Cross-Origin-*`, dan HSTS. Periksa ulang CSP sebelum menambah embed/script eksternal.
+- **GitHub Pages tidak menerima custom HTTP header.** Situs live di GitHub Pages
+  memiliki proteksi baseline, tetapi header HTTP tambahan memerlukan Vercel,
+  Netlify, Cloudflare, CDN, atau reverse proxy. Jangan menganggap `_headers`
+  diterapkan oleh GitHub Pages.
+
 Lab Docker sebaiknya **tidak** di-deploy bersama situs publik. Jalankan hanya di
 mesin lokal untuk pembelajaran.
+
+## Kontribusi, keamanan, dan lisensi
+
+- Panduan kontribusi: [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md)
+- Pelaporan kerentanan: [`.github/SECURITY.md`](.github/SECURITY.md); jangan
+  membuka public issue untuk kerentanan. Kerentanan SQLi pada endpoint yang
+  disengaja rentan hanya untuk skenario pembelajaran lokal.
+- **Lisensi:** kode dan konten orisinal proyek dirilis di bawah
+  [MIT License](LICENSE). Sumber eksternal dan blueprint pihak ketiga tetap
+  mengikuti lisensi pemiliknya dan tidak dipublikasikan ulang di repo.
 
 ## Etika & hukum
 

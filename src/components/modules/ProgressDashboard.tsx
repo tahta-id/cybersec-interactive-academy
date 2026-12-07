@@ -10,6 +10,7 @@ import {
   Clock3,
   Code2,
   Crown,
+  Download,
   GraduationCap,
   Layers,
   Lock,
@@ -128,6 +129,35 @@ export function ProgressDashboard() {
   const unlockedAchievements = achievements.filter(
     (achievement) => achievement.unlocked,
   ).length;
+
+  const weakQuestions = MODULES.flatMap((module) => {
+    const missed = progress.missedQuestionCounts[module.slug] ?? {};
+    return module.quiz
+      .map((question, index) => ({
+        module,
+        question,
+        index,
+        missedCount: missed[String(index)] ?? 0,
+      }))
+      .filter((item) => item.missedCount > 0);
+  })
+    .sort((a, b) => b.missedCount - a.missedCount)
+    .slice(0, 8);
+
+  function downloadProgress() {
+    const blob = new Blob([JSON.stringify(progress, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "cybersec-academy-progress.json";
+    anchor.style.display = "none";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="space-y-4">
@@ -396,6 +426,60 @@ export function ProgressDashboard() {
         })}
       </div>
 
+      <section
+        className="rounded-3xl border border-white/[0.08] bg-ink-900/55 p-6"
+        aria-labelledby="review-soal-lemah"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="eyebrow">Review soal lemah</p>
+            <h2
+              id="review-soal-lemah"
+              className="mt-2 font-display text-xl font-semibold tracking-tight text-white"
+            >
+              Topik yang perlu diulang
+            </h2>
+          </div>
+          <span className="font-mono text-[9.5px] text-slate-500">
+            {weakQuestions.length} soal pernah salah
+          </span>
+        </div>
+
+        {weakQuestions.length > 0 ? (
+          <ul className="mt-5 grid gap-3">
+            {weakQuestions.map(({ module, question, index, missedCount }) => (
+              <li
+                key={`${module.slug}-${index}`}
+                className="rounded-xl border border-white/[0.07] bg-white/[0.015] px-4 py-3.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Link
+                    href={`/modules/${module.slug}#kuis`}
+                    className="font-mono text-[9px] uppercase tracking-[0.14em] text-sky-300 hover:text-sky-200"
+                  >
+                    {module.shortTitle}
+                  </Link>
+                  <span className="font-mono text-[9px] text-rose-300">
+                    salah {missedCount}×
+                  </span>
+                </div>
+                <p className="mt-2 text-[12px] font-medium leading-relaxed text-slate-200">
+                  {question.question}
+                </p>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+                  {question.explanation}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-4 text-[11.5px] leading-relaxed text-slate-500">
+            Belum ada soal yang salah dicatat. Riwayat percobaan dan soal lemah
+            disimpan lokal, tanpa jawaban privat atau data pihak ketiga.
+          </p>
+        )}
+      </section>
+
       <div className="rounded-3xl border border-white/[0.08] bg-ink-900/55 p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -452,11 +536,22 @@ export function ProgressDashboard() {
           ))}
         </div>
 
-        <div className="mt-6 flex flex-col gap-3 border-t border-white/[0.06] pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            onClick={downloadProgress}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] px-3 py-2 font-mono text-[10px] text-slate-400 transition hover:border-emerald-400/25 hover:text-emerald-300"
+          >
+            <Download className="h-3 w-3" />
+            Ekspor progres JSON
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-3 border-t border-white/[0.06] pt-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-start gap-2 text-[10.5px] leading-relaxed text-slate-500">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400/70" />
             Progres dan pencapaian hanya tersimpan di browser ini. Tidak ada data
-            yang dikirim ke server.
+            yang dikirim ke server. Kamu bisa mengunduh salinan JSON.
           </p>
 
           {confirmingReset ? (

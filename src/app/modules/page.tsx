@@ -17,6 +17,29 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/modules",
   },
+  openGraph: {
+    title: "Semua Modul CyberSec Interactive Academy",
+    description:
+      "Jelajahi 12 modul keamanan siber dari level Pemula hingga Mahir.",
+    url: "/modules",
+    type: "website",
+    locale: "id_ID",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "CyberSec Interactive Academy — Semua Modul",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Semua Modul CyberSec Interactive Academy",
+    description:
+      "Jelajahi 12 modul keamanan siber dari level Pemula hingga Mahir.",
+    images: ["/opengraph-image"],
+  },
 };
 
 const STATS = [

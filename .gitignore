@@ -3,6 +3,10 @@ node_modules
 out
 .DS_Store
 *.tsbuildinfo
+test-results/
+playwright-report/
+coverage/
+.netlify/
 next-env.d.ts
 npm-debug.log*
 .env

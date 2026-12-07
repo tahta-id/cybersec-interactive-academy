@@ -28,7 +28,13 @@ import Module11 from "@content/modules/11-incident-response-forensics.mdx";
 import Module12 from "@content/modules/12-devsecops-ai-llm-security.mdx";
 import { ModuleQuiz } from "@/components/modules/ModuleQuiz";
 import { ModuleSidebar } from "@/components/modules/ModuleSidebar";
+import { PracticeCard } from "@/components/modules/PracticeCard";
+import { ReferenceList } from "@/components/modules/ReferenceList";
 import { LevelBadge } from "@/components/ui/LevelBadge";
+import {
+  MODULE_REFERENCES,
+  PRACTICAL_CHECKPOINTS,
+} from "@/lib/module-resources";
 import {
   LEVEL_ACCENTS,
   MODULES,
@@ -72,6 +78,7 @@ export async function generateMetadata({
     return { title: "Modul tidak ditemukan" };
   }
 
+  const canonical = `/modules/${module.slug}`;
   return {
     title: module.title,
     description: module.summary,
@@ -80,9 +87,24 @@ export async function generateMetadata({
       description: module.summary,
       type: "article",
       locale: "id_ID",
+      url: canonical,
+      images: [
+        {
+          url: "/opengraph-image",
+          width: 1200,
+          height: 630,
+          alt: `CyberSec Interactive Academy — ${module.title}`,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: module.title,
+      description: module.summary,
+      images: ["/opengraph-image"],
     },
     alternates: {
-      canonical: `/modules/${module.slug}`,
+      canonical,
     },
   };
 }
@@ -244,6 +266,9 @@ export default async function ModulePage({ params }: ModulePageProps) {
               <article className="prose-cyber max-w-none">
                 <Content />
               </article>
+
+              <PracticeCard checkpoint={PRACTICAL_CHECKPOINTS[module.slug]} />
+              <ReferenceList references={MODULE_REFERENCES[module.slug] ?? []} />
             </div>
 
             <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-400/15 bg-amber-400/[0.025] px-4 py-3">

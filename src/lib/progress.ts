@@ -7,16 +7,47 @@ export interface QuizScore {
   completedAt: string;
 }
 
+export type QuizAttemptCounts = Record<string, number>;
+export type MissedQuestionCounts = Record<string, Record<string, number>>;
+
 export interface ProgressState {
   completed: string[];
   scores: Record<string, QuizScore>;
+  attempts: QuizAttemptCounts;
+  missedQuestionCounts: MissedQuestionCounts;
 }
 
 export function emptyProgress(): ProgressState {
-  return { completed: [], scores: {} };
+  return {
+    completed: [],
+    scores: {},
+    attempts: {},
+    missedQuestionCounts: {},
+  };
 }
 
-function isProgressState(value: unknown): value is ProgressState {
+function isNumberRecord(value: unknown): value is Record<string, number> {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    Object.values(value).every(
+      (item) => typeof item === "number" && Number.isFinite(item),
+    )
+  );
+}
+
+function isMissedQuestionCounts(value: unknown): value is MissedQuestionCounts {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    Object.values(value).every((item) => isNumberRecord(item))
+  );
+}
+
+function isProgressState(value: unknown): value is Partial<ProgressState> & {
+  completed: string[];
+  scores: Record<string, QuizScore>;
+} {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Partial<ProgressState>;
   return (
@@ -40,6 +71,10 @@ export function readProgress(): ProgressState {
     return {
       completed: Array.from(new Set(parsed.completed)),
       scores: parsed.scores,
+      attempts: isNumberRecord(parsed.attempts) ? parsed.attempts : {},
+      missedQuestionCounts: isMissedQuestionCounts(parsed.missedQuestionCounts)
+        ? parsed.missedQuestionCounts
+        : {},
     };
   } catch {
     return emptyProgress();
@@ -60,6 +95,34 @@ export function writeProgress(state: ProgressState): void {
   }
 }
 
+export function recordQuizAttempt(
+  moduleId: string,
+  incorrectIndexes: number[],
+): ProgressState {
+  const current = readProgress();
+  const moduleMissed = { ...(current.missedQuestionCounts[moduleId] ?? {}) };
+
+  for (const index of incorrectIndexes) {
+    if (!Number.isInteger(index) || index < 0) continue;
+    const key = String(index);
+    moduleMissed[key] = (moduleMissed[key] ?? 0) + 1;
+  }
+
+  const next: ProgressState = {
+    ...current,
+    attempts: {
+      ...current.attempts,
+      [moduleId]: (current.attempts[moduleId] ?? 0) + 1,
+    },
+    missedQuestionCounts: {
+      ...current.missedQuestionCounts,
+      [moduleId]: moduleMissed,
+    },
+  };
+  writeProgress(next);
+  return next;
+}
+
 export function completeModule(
   moduleId: string,
   correct: number,
@@ -68,6 +131,7 @@ export function completeModule(
   const current = readProgress();
   const alreadyCompleted = current.completed.includes(moduleId);
   const next: ProgressState = {
+    ...current,
     completed: alreadyCompleted
       ? current.completed
       : [...current.completed, moduleId],

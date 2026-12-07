@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useProgress } from "@/hooks/useProgress";
 import type { QuizQuestion } from "@/lib/modules";
-import { completeModule } from "@/lib/progress";
+import { completeModule, recordQuizAttempt } from "@/lib/progress";
 import { cn, padNumber } from "@/lib/utils";
 
 interface ModuleQuizProps {
@@ -48,6 +48,10 @@ export function ModuleQuiz({
   function handleSubmit() {
     if (!allAnswered || submitted) return;
     setSubmitted(true);
+    const incorrectIndexes = questions.flatMap((question, index) =>
+      selected[index] === question.correctIndex ? [] : [index],
+    );
+    recordQuizAttempt(moduleId, incorrectIndexes);
     if (passed) {
       completeModule(moduleId, score, questions.length);
       setJustPassed(!previouslyCompleted);

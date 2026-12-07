@@ -10,6 +10,29 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/progres",
   },
+  openGraph: {
+    title: "Dasbor Progres CyberSec Interactive Academy",
+    description:
+      "Pantau modul selesai, soal lemah, pencapaian, dan langkah belajar berikutnya.",
+    url: "/progres",
+    type: "website",
+    locale: "id_ID",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "CyberSec Interactive Academy — Dasbor Progres",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Dasbor Progres CyberSec Interactive Academy",
+    description:
+      "Pantau modul selesai, soal lemah, pencapaian, dan langkah belajar berikutnya.",
+    images: ["/opengraph-image"],
+  },
 };
 
 export default function ProgressPage() {
