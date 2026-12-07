@@ -1,0 +1,124 @@
+Banyak kebocoran data terjadi bukan karena algoritma terpecahkan, melainkan karena alat kriptografi dipakai untuk tujuan yang salah. Base64 dianggap enkripsi, MD5 dipakai untuk kata sandi, atau kunci enkripsi ikut tersimpan di repositori. Modul ini meluruskan perbedaan mendasar tersebut.
+
+## Encoding, hashing, dan enkripsi
+
+| Teknik | Tujuan | Dapat dibalik? | Contoh |
+| --- | --- | --- | --- |
+| Encoding | Mengubah representasi data | Ya, tanpa kunci | Base64, URL encoding |
+| Hashing | Menghasilkan sidik jari data | Tidak, secara desain | SHA-256, Argon2id |
+| Enkripsi simetris | Menjaga kerahasiaan | Ya, dengan kunci | AES-GCM |
+| Enkripsi asimetris | Pertukaran kunci dan tanda tangan | Ya, dengan kunci privat | RSA, ECDSA, X25519 |
+
+<Callout type="warning" title="Base64 bukan pengaman">
+Base64 hanya mengubah bentuk data agar aman melewati kanal teks. Siapa pun dapat mendekode-nya tanpa kunci. Jangan pernah menyamakan encoding dengan enkripsi.
+</Callout>
+
+## Hashing untuk integritas
+
+Fungsi hash yang baik bersifat deterministik, satu arah, dan memiliki efek avalanche: perubahan satu bit input mengubah output secara signifikan. SHA-256 lazim dipakai untuk checksum dan tanda tangan digital, tetapi **bukan** pilihan utama untuk menyimpan kata sandi karena terlalu cepat.
+
+<CommandBlock
+  title="hash-integrity"
+  code={`$ echo -n "belajar" | sha256sum
+$ sha256sum file.iso
+$ openssl dgst -sha256 file.iso
+# bandingkan hash dari sumber tepercaya, bukan dari kanal yang sama`}
+/>
+
+## Menyimpan kata sandi dengan Argon2id
+
+Kata sandi memerlukan fungsi lambat yang memakai memori dan salt unik. Argon2id adalah pilihan modern yang direkomendasikan OWASP.
+
+<CodeDiffViewer
+  title="Penyimpanan kata sandi"
+  vulnerable={{
+    filename: "auth.py",
+    language: "python",
+    code: `import hashlib
+
+def hash_password(password: str) -> str:
+    # MD5 cepat, tanpa salt, dan sudah tidak aman
+    return hashlib.md5(password.encode()).hexdigest()
+`,
+  }}
+  secure={{
+    filename: "auth.py",
+    language: "python",
+    code: `from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+
+ph = PasswordHasher(
+    time_cost=3,
+    memory_cost=65536,
+    parallelism=4,
+)
+
+def hash_password(password: str) -> str:
+    return ph.hash(password)
+
+def verify_password(stored_hash: str, candidate: str) -> bool:
+    try:
+        return ph.verify(stored_hash, candidate)
+    except VerifyMismatchError:
+        return False
+`,
+  }}
+/>
+
+Parameter Argon2 perlu disesuaikan dengan kapasitas server dan diuji agar login tetap wajar. Salt dibuat otomatis oleh library. Jangan pernah mengenkripsi kata sandi; verifikasi dengan hashing, bukan dengan mendekripsi.
+
+## Enkripsi simetris dengan AES-GCM
+
+AES-GCM menyediakan kerahasiaan sekaligus integritas (AEAD). Nonce harus unik untuk setiap enkripsi dengan kunci yang sama.
+
+```python
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+import os
+
+key = AESGCM.generate_key(bit_length=256)
+nonce = os.urandom(12)
+ciphertext = AESGCM(key).encrypt(nonce, b"data rahasia", b"metadata")
+```
+
+<Callout type="danger" title="Nonce reuse merusak keamanan">
+Menggunakan nonce yang sama dengan kunci yang sama pada AES-GCM dapat membocorkan informasi dan memalsukan pesan. Simpan atau hasilkan nonce dengan benar, dan rotasi kunci bila terjadi kesalahan.
+</Callout>
+
+## Enkripsi asimetris dan TLS
+
+RSA atau ECDSA dipakai untuk pertukaran kunci, tanda tangan, dan sertifikat. TLS modern menggabungkan keduanya: asimetris untuk autentikasi dan kesepakatan kunci, simetris untuk data sesi. Pendekatan hybrid ini memberi keamanan sekaligus performa.
+
+| Kebutuhan | Pilihan yang wajar |
+| --- | --- |
+| Kata sandi pengguna | Argon2id dengan salt dan parameter terukur |
+| Data sensitif at rest | AES-256-GCM |
+| Integritas unduhan | SHA-256 dari sumber tepercaya |
+| Tanda tangan rilis | Ed25519 atau ECDSA |
+| Data saat transit | TLS 1.2+ dengan cipher suite modern |
+
+## Manajemen kunci dan rahasia
+
+<CommandBlock
+  title="secret-generation"
+  code={`$ openssl rand -base64 32
+# simpan hasil di secret manager, bukan di kode atau chat
+$ git grep -n "API_KEY"
+# audit cepat: pastikan tidak ada rahasia di repositori`}
+/>
+
+- Jangan commit `.env` atau kunci privat.
+- Gunakan secret manager dengan audit akses dan rotasi.
+- Pisahkan kunci per lingkungan dan per layanan.
+- Catat pemilik dan tanggal rotasi setiap kunci.
+- Gunakan KMS atau HSM untuk kunci bernilai tinggi.
+
+## Latihan
+
+Ambil satu fungsi login pada proyek latihan. Ganti hashing lama dengan Argon2id, tambahkan salt melalui library, lalu uji verifikasi benar dan salah. Setelah itu, cari apakah ada string rahasia yang tidak sengaja tertulis di riwayat Git.
+
+## Yang perlu diingat
+
+- Encoding bukan enkripsi dan bukan hashing.
+- Kata sandi memerlukan hashing lambat, bukan hash cepat.
+- AEAD memberi kerahasiaan dan integritas sekaligus.
+- Kunci yang bocor membatalkan seluruh matematika di belakangnya.

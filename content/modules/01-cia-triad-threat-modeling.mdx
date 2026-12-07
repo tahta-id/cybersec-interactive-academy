@@ -1,0 +1,69 @@
+Keamanan siber dimulai dari pertanyaan sederhana: **apa yang kita lindungi, dari siapa, dan sampai batas mana kita boleh bertindak?** Modul ini membangun kerangka berpikir tersebut sebelum kamu menyentuh alat teknis apa pun.
+
+## Tiga pilar yang selalu jadi rujukan
+
+CIA Triad adalah kompas dasar setiap keputusan keamanan. Ketika sebuah kontrol diterapkan, selalu tanyakan pilar mana yang dilindungi dan trade-off apa yang muncul.
+
+| Pilar | Pertanyaan kunci | Contoh ancaman |
+| --- | --- | --- |
+| **Confidentiality** | Siapa yang berhak melihat data ini? | Kebocoran basis data, penyadapan, akses berlebih |
+| **Integrity** | Apakah data tetap utuh dan dapat dipercaya? | Manipulasi transaksi, log dipalsukan, perubahan konfigurasi |
+| **Availability** | Apakah layanan tersedia saat dibutuhkan? | DDoS, ransomware, kesalahan konfigurasi, kegagalan backup |
+
+<Callout type="tip" title="Trade-off itu normal">
+Enkripsi kuat bisa memperlambat sistem. Kontrol akses ketat bisa mengurangi kenyamanan. Tugas defender bukan memaksimalkan semua pilar sekaligus, melainkan memilih kontrol yang sebanding dengan nilai aset dan risiko nyata.
+</Callout>
+
+## Mulai dari aset, bukan dari alat
+
+Pemetaan aset yang rapi membuat prioritas menjadi jelas. Lakukan langkah berikut untuk sistem sederhana sekalipun:
+
+1. **Identifikasi aset** — data pelanggan, kredensial, layanan publik, sumber daya cloud, dan reputasi organisasi.
+2. **Tentukan owner** — siapa yang bertanggung jawab atas konfigurasi dan pemeliharaannya.
+3. **Petakan dependensi** — database, penyedia identitas, penyimpanan objek, API pihak ketiga, serta pipeline deployment.
+4. **Nilai dampak** — apa yang terjadi jika aset bocor, berubah, atau tidak tersedia selama satu jam, satu hari, dan satu minggu.
+
+Hasilnya bukan dokumen tebal. Cukup daftar singkat yang selalu diperbarui dan dipakai saat mengambil keputusan.
+
+## Berpikir seperti penyerang: STRIDE
+
+Threat modeling adalah latihan terstruktur untuk menemukan jalur serangan sebelum penyerang menemukannya. **STRIDE** memberi enam lensa yang mudah diingat:
+
+| Huruf | Ancaman | Pertanyaan untuk desainmu |
+| --- | --- | --- |
+| **S** | Spoofing | Bisakah identitas pengguna atau layanan dipalsukan? |
+| **T** | Tampering | Bisakah data diubah di perjalanan atau saat disimpan? |
+| **R** | Repudiation | Bisakah sebuah aksi disangkal karena tidak ada bukti yang kuat? |
+| **I** | Information disclosure | Data apa yang bisa terbaca oleh pihak yang tidak berhak? |
+| **D** | Denial of service | Bagian mana yang paling mudah dibanjiri atau dihabiskan sumber dayanya? |
+| **E** | Elevation of privilege | Jalur apa yang membawa pengguna biasa menjadi administrator? |
+
+Mulailah dari diagram alur data: browser, API, database, layanan latar belakang, dan admin. Untuk setiap koneksi, tanyakan keenam lensa di atas. Catat asumsi yang belum terbukti — asumsi itulah tempat bug sering bersembunyi.
+
+## Batas hukum yang tidak boleh dilewati
+
+<Callout type="danger" title="Izin tertulis adalah syarat mutlak">
+Menguji sistem milik orang lain tanpa izin dapat melanggar hukum, termasuk ketentuan akses tanpa hak dalam UU ITE di Indonesia. Niat belajar tidak mengubah status legal sebuah tindakan.
+</Callout>
+
+Sebelum pengujian apa pun, susun **Rules of Engagement (RoE)** yang mencakup:
+
+- Daftar host, domain, aplikasi, dan akun yang boleh diuji — serta yang **tidak** boleh.
+- Jendela waktu pengujian dan batas laju agar layanan tidak terganggu.
+- Penanganan data sensitif yang mungkin ditemukan selama pengujian.
+- Kontak darurat dan kriteria berhenti bila terjadi dampak tak terduga.
+- Cara pelaporan temuan dan larangan publikasi tanpa persetujuan.
+- Tanda tangan pemilik sistem dan penguji.
+
+Simpan bukti otorisasi selama pengujian. Jika ada permintaan di luar scope, berhenti dan konfirmasi ulang.
+
+## Latihan singkat
+
+Ambil satu aplikasi yang kamu gunakan sehari-hari. Gambarkan alur login-nya dari browser sampai database, lalu tempelkan satu ancaman STRIDE pada setiap komponen. Untuk setiap ancaman, tuliskan satu kontrol pencegahan dan satu cara mendeteksinya. Latihan 20 menit ini melatih intuisi yang akan kamu pakai di seluruh kurikulum.
+
+## Yang perlu diingat
+
+- CIA Triad membantu memilih kontrol, bukan sekadar menghafal akronim.
+- Aset, dependensi, dan dampak menentukan prioritas.
+- STRIDE membuat diskusi keamanan lebih sistematis.
+- Etika dan otorisasi adalah bagian dari kompetensi, bukan lampiran.

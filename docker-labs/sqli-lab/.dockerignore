@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+lab.db
+.venv/
+.env
+.git

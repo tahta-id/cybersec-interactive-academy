@@ -1,0 +1,104 @@
+Insiden tidak selalu dimulai dengan alarm besar. Bisa jadi itu adalah akun yang tiba-tiba mengakses data di luar kebiasaan, proses tak dikenal di server, atau lonjakan error otorisasi. Respons yang baik menggabungkan prosedur, bukti, dan komunikasi — bukan kepanikan.
+
+## Siklus PICERL
+
+| Fase | Tujuan | Keluaran utama |
+| --- | --- | --- |
+| **Preparation** | Membangun kesiapan sebelum insiden | Playbook, kontak, akses darurat, backup teruji |
+| **Identification** | Memastikan ada insiden dan menentukan cakupannya | Klasifikasi, severity, hipotesis awal |
+| **Containment** | Menghentikan penyebaran tanpa merusak bukti | Isolasi host, rotasi kredensial, pembatasan akses |
+| **Eradication** | Menghapus akar masalah | Malware dibersihkan, celah ditambal, persistence dihapus |
+| **Recovery** | Mengembalikan layanan secara terkendali | Sistem pulih, pemantauan intensif |
+| **Lessons Learned** | Mencegah pengulangan | RCA, action item, pembaruan playbook |
+
+<Callout type="info" title="Fase tidak selalu linear">
+Investigasi dapat kembali ke identification saat cakupan berubah. Containment sementara mungkin perlu dilepas untuk analisis. Dokumentasikan setiap keputusan dan alasan di baliknya.
+</Callout>
+
+## Kesiapan yang menentukan
+
+- Playbook per jenis insiden: phishing, ransomware, kebocoran kredensial, web compromise.
+- Daftar kontak internal dan eksternal, termasuk hukum dan komunikasi.
+- Akses darurat yang tidak bergantung pada sistem yang mungkin sedang terganggu.
+- Salinan alat forensik dan dokumentasi offline.
+- Backup yang diuji restore-nya, bukan hanya dijadwalkan.
+- Kewajiban pelaporan dan batas privasi yang dipahami tim.
+
+<Callout type="warning" title="Jangan menunggu insiden untuk menguji">
+Tabletop exercise satu jam dengan skenario "kredensial admin bocor" akan mengungkap celah komunikasi yang tidak terlihat di dokumen. Lakukan secara berkala dan catat perbaikan konkret.
+</Callout>
+
+## Identifikasi dan containment
+
+Kumpulkan fakta sebelum mengubah sistem. Tanyakan: kapan aktivitas dimulai, aset apa yang terlibat, akun mana yang dipakai, dan apakah ada indikasi penyebaran. Prioritaskan bukti yang mudah hilang.
+
+Pilihan containment memiliki trade-off:
+
+| Tindakan | Kelebihan | Risiko |
+| --- | --- | --- |
+| Isolasi jaringan host | Menghentikan lateral movement | Dapat memutus akses investigasi |
+| Rotasi kredensial | Memutus akses akun | Pengguna sah bisa terganggu |
+| Blokir domain/IP IOC | Cepat diterapkan | Penyerang dapat berpindah infra |
+| Nonaktifkan akun | Efektif untuk account takeover | Menghilangkan jejak jika log tidak aman |
+| Snapshot VM | Menjaga state | Perlu kapasitas dan prosedur |
+
+Jaga bukti: catat waktu tindakan, simpan salinan log sebelum rotasi, dan jangan menyalakan ulang mesin tanpa pertimbangan forensik.
+
+## Urutan volatilitas bukti
+
+Kumpulkan data yang paling mudah hilang terlebih dahulu, sesuai otorisasi dan prosedur:
+
+1. Memori, cache, dan proses yang sedang berjalan.
+2. Status koneksi jaringan dan tabel routing.
+3. Log volatil dan sesi aktif.
+4. Disk image dan filesystem.
+5. Log terpusat, backup, dan arsip jangka panjang.
+
+<CommandBlock
+  title="evidence-capture"
+  code={`$ sudo dd if=/dev/sda of=/evidence/disk.img bs=4M status=progress
+$ sha256sum /evidence/disk.img
+$ vol -f memory.raw windows.pslist
+$ vol -f memory.raw windows.netscan
+# gunakan write blocker untuk media asli bila tersedia`}
+/>
+
+<Callout type="danger" title="Jangan merusak bukti">
+Bekerja pada salinan, bukan media asli. Catat hash sebelum dan sesudah transfer. Menjalankan alat pada sistem live dapat mengubah memori, timestamp, dan artefak lain yang justru dibutuhkan.
+</Callout>
+
+## Chain of custody
+
+| Field | Contoh isi |
+| --- | --- |
+| Identitas bukti | `disk-host-01-2026-04-12.img` |
+| Hash | SHA-256 yang dicatat saat akuisisi |
+| Waktu akuisisi | Tanggal, jam, zona waktu |
+| Pengumpul | Nama dan peran |
+| Lokasi penyimpanan | Path atau brankas digital |
+| Riwayat akses | Siapa, kapan, untuk apa |
+
+Dokumentasi ini menjaga integritas dan mendukung proses hukum, audit internal, atau komunikasi dengan pihak ketiga.
+
+## Analisis timeline
+
+Normalisasi semua timestamp ke UTC, lalu susun urutan peristiwa dari sumber yang berbeda. Cari jeda, pola berulang, dan aktivitas yang tidak sesuai baseline. Pisahkan fakta dari interpretasi; beri label jelas pada keduanya.
+
+## Lessons learned
+
+- Lakukan root cause analysis yang menghasilkan action item terukur, bukan sekadar "lebih berhati-hati".
+- Ukur MTTD (mean time to detect) dan MTTR (mean time to respond).
+- Perbarui aturan deteksi berdasarkan teknik yang benar-benar dipakai.
+- Uji apakah backup dan prosedur pemulihan benar-benar bekerja.
+- Simpan laporan akhir dengan data sensitif yang diminimalkan.
+
+## Latihan
+
+Buat timeline fiktif untuk insiden "web shell di server produksi": akses awal, upload, eksekusi, lateral movement, dan deteksi. Tentukan tindakan containment pada setiap tahap serta bukti yang harus dikumpulkan. Diskusikan trade-off dengan rekanmu.
+
+## Yang perlu diingat
+
+- PICERL adalah kerangka, bukan checklist kaku.
+- Bukti yang volatil hilang lebih cepat; utamakan.
+- Containment harus seimbang dengan kebutuhan investigasi.
+- Setiap insiden harus menghasilkan perbaikan yang dapat diverifikasi.

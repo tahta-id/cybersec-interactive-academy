@@ -1,0 +1,156 @@
+Injeksi terjadi ketika aplikasi mencampurkan **data** dan **instruksi** dalam satu kanal. Penyerang menyisipkan sintaks yang mengubah maksud kueri atau perintah. SQL injection adalah contoh paling klasik, tetapi pola yang sama muncul pada shell, template, LDAP, dan ORM yang dipakai secara salah.
+
+## Anatomi SQL injection
+
+Aplikasi biasanya ingin menjalankan kueri berikut:
+
+```sql
+SELECT id, username, role FROM users
+WHERE username = 'admin' AND password = 'kata-sandi-benar';
+```
+
+Jika input pengguna digabung langsung ke string, payload seperti `admin' --` mengubah struktur kueri:
+
+```sql
+SELECT id, username, role FROM users
+WHERE username = 'admin' --' AND password = 'apa saja';
+```
+
+<Callout type="info" title="Mengapa bisa berhasil?">
+Pada banyak dialek SQL, `--` memulai komentar. Bagian validasi kata sandi menjadi komentar dan tidak dievaluasi. Kueri mengembalikan baris `admin` tanpa memverifikasi kata sandi.
+</Callout>
+
+## Lab interaktif di peramban
+
+Ubah input dan bandingkan mode **Rentan** dengan mode **Aman**. Semua data bersifat fiktif dan seluruh simulasi berjalan di browser.
+
+<LabSimulator />
+
+<Callout type="warning" title="Ini simulasi, bukan izin beraksi">
+Payload di atas hanya untuk lab lokal pada modul ini. Menerapkannya pada sistem tanpa otorisasi tertulis tetap merupakan tindakan ilegal.
+</Callout>
+
+## Ketika injeksi berpindah ke shell
+
+Command injection memiliki logika serupa: input pengguna menjadi bagian dari perintah sistem.
+
+```python
+import os
+
+def ping(host: str) -> int:
+    # Rentan: string digabung dan dijalankan oleh shell
+    return os.system("ping -c 1 " + host)
+```
+
+Perbaikan yang lebih baik menghindari shell, memakai argumen terpisah, membatasi input dengan allowlist, dan menjalankan dengan privilege minimum.
+
+```python
+import subprocess
+
+def ping(host: str) -> int:
+    if host not in {"127.0.0.1", "gateway.internal"}:
+        raise ValueError("host tidak diizinkan")
+
+    result = subprocess.run(
+        ["ping", "-c", "1", host],
+        capture_output=True,
+        text=True,
+        timeout=5,
+        check=False,
+    )
+    return result.returncode
+```
+
+## Memperbaiki kueri: rentan vs aman
+
+Parameterized query memisahkan struktur kueri dari nilai input. Driver basis data mengirim nilai sebagai parameter terikat, sehingga karakter kutip dan komentar diperlakukan sebagai data.
+
+<CodeDiffViewer
+  title="Endpoint login Flask + SQLite"
+  vulnerable={{
+    filename: "app.py — vulnerable",
+    language: "python",
+    code: `@app.post("/api/login")
+def login():
+    data = request.get_json()
+    username = data.get("username", "")
+    password = data.get("password", "")
+
+    conn = sqlite3.connect("lab.db")
+    cur = conn.cursor()
+
+    # BAHAYA: input digabung ke string kueri
+    query = (
+        "SELECT id, username, role FROM users "
+        f"WHERE username = '{username}' AND password = '{password}'"
+    )
+    cur.execute(query)
+    user = cur.fetchone()
+    return jsonify({"user": user})
+`,
+  }}
+  secure={{
+    filename: "app.py — patched",
+    language: "python",
+    code: `@app.post("/api/login")
+def login():
+    data = request.get_json()
+    username = data.get("username", "")
+    password = data.get("password", "")
+
+    conn = sqlite3.connect("lab.db")
+    cur = conn.cursor()
+
+    # AMAN: struktur kueri tetap, nilai diikat sebagai parameter
+    query = (
+        "SELECT id, username, role FROM users "
+        "WHERE username = ? AND password = ?"
+    )
+    cur.execute(query, (username, password))
+    user = cur.fetchone()
+    return jsonify({"user": user})
+`,
+  }}
+/>
+
+<Callout type="warning" title="Parameterisasi bukan perbaikan tunggal">
+Contoh aman di atas masih menyimpan kata sandi sebagai teks biasa agar fokus pada injeksi. Aplikasi nyata wajib memakai hashing Argon2id, validasi input, least privilege pada akun database, dan penanganan error yang tidak membocorkan detail internal.
+</Callout>
+
+## Menjalankan lab Docker lokal
+
+Lab SQL injection tersedia di folder `docker-labs/sqli-lab`. Container hanya dipublikasikan ke `127.0.0.1` dan diberi pembatasan runtime.
+
+<CommandBlock
+  title="lab-sqli"
+  code={`$ cd docker-labs/sqli-lab
+$ docker compose up -d --build
+$ curl -s http://127.0.0.1:5000/health
+$ docker compose down
+# panduan payload lengkap ada di halaman Lab`}
+/>
+
+Buka [halaman Lab](/lab) untuk langkah pengujian endpoint rentan dan endpoint aman, termasuk perintah `curl` dan perbandingan respons.
+
+## Pertahanan berlapis
+
+- Gunakan query builder atau prepared statement untuk semua kueri yang melibatkan input.
+- Validasi bentuk input, tetapi jangan mengandalkan filter karakter sebagai pertahanan utama.
+- Terapkan least privilege pada akun database: jangan beri `DROP` atau akses lintas skema bila tidak perlu.
+- Matikan detail error SQL pada respons produksi; catat secara internal dengan korelasi ID.
+- Gunakan WAF sebagai lapisan tambahan, bukan pengganti perbaikan kode.
+- Tambahkan pengujian otomatis yang mengirim payload ke endpoint kritis.
+
+## Latihan
+
+1. Jalankan simulasi dengan kredensial valid di kedua mode.
+2. Coba payload `' OR '1'='1' --` pada mode rentan, lalu mode aman.
+3. Jelaskan perbedaan kueri yang dihasilkan dan mengapa mode aman menolak.
+4. Tuliskan tiga kontrol yang akan kamu terapkan pada aplikasi login nyata.
+
+## Yang perlu diingat
+
+- Campuran data dan instruksi adalah akar injeksi.
+- Prepared statement melindungi struktur kueri.
+- Command injection dicegah dengan menghindari shell dan membatasi argumen.
+- Lab lokal adalah tempat belajar; sistem tanpa izin bukan target.

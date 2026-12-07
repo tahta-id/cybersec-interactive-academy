@@ -1,0 +1,123 @@
+Autentikasi menjawab "siapa kamu?", sedangkan otorisasi menjawab "apa yang boleh kamu lakukan?". Banyak aplikasi mengurus pertanyaan pertama dengan baik, tetapi lupa bahwa setiap permintaan — bukan hanya tampilan — harus memeriksa jawaban kedua.
+
+## Pola kegagalan yang paling sering
+
+| Pola | Gejala | Akar masalah |
+| --- | --- | --- |
+| IDOR | Mengubah ID di URL membuka data pengguna lain | Tidak ada pemeriksaan kepemilikan objek |
+| Missing function-level checks | Endpoint admin dapat dipanggil user biasa | Otorisasi hanya di UI |
+| JWT lemah | Token dapat dipalsukan atau tidak kedaluwarsa | Signature/claims tidak divalidasi |
+| Mass assignment | Field role berubah lewat body request | Model menerima semua field |
+| CORS dianggap authz | API terbuka untuk origin mana pun | Batas browser disalahartikan sebagai kontrol akses |
+
+<Callout type="info" title="Periksa di server, setiap kali">
+Menyembunyikan tombol atau menu hanya mengurangi kebingungan pengguna. Penyerang dapat memanggil API langsung. Setiap endpoint wajib memverifikasi sesi dan izin objek, termasuk endpoint internal.
+</Callout>
+
+## IDOR pada API
+
+IDOR (Insecure Direct Object Reference) terjadi ketika server mempercayai identifier dari client tanpa memastikan kepemilikan atau izin.
+
+<CodeDiffViewer
+  title="Otorisasi tingkat objek pada Express"
+  vulnerable={{
+    filename: "routes/invoices.js",
+    language: "javascript",
+    code: `app.get("/api/invoices/:id", requireAuth, async (req, res) => {
+  const invoice = await db.invoice.findUnique({
+    where: { id: req.params.id },
+  });
+
+  if (!invoice) return res.status(404).json({ error: "Not found" });
+  return res.json(invoice);
+});
+`,
+  }}
+  secure={{
+    filename: "routes/invoices.js",
+    language: "javascript",
+    code: `app.get("/api/invoices/:id", requireAuth, async (req, res) => {
+  const invoice = await db.invoice.findFirst({
+    where: {
+      id: req.params.id,
+      ownerId: req.user.id,
+    },
+  });
+
+  if (!invoice) return res.status(404).json({ error: "Not found" });
+  return res.json(invoice);
+});
+`,
+  }}
+/>
+
+Kembalikan `404` ketika objek tidak ditemukan **atau** tidak boleh diakses untuk mengurangi enumerasi. Untuk peran admin, gunakan jalur dan pemeriksaan izin terpisah yang eksplisit.
+
+## JWT: nyaman, tetapi mudah salah
+
+JWT terdiri dari header, payload, dan signature. Header dan payload hanya di-encode Base64URL, sehingga **dapat dibaca siapa pun**. Jangan menyimpan kata sandi, nomor kartu, atau rahasia lain di payload.
+
+Validasi yang benar mencakup:
+
+- Kunci verifikasi dari sumber aman, bukan dari input client.
+- Algoritma yang diizinkan secara eksplisit; tolak `none`.
+- Signature, issuer, audience, dan waktu kedaluwarsa.
+- Klaim peran yang tidak dapat diubah tanpa signature valid.
+- Masa berlaku pendek serta mekanisme refresh yang aman.
+
+```javascript
+import jwt from "jsonwebtoken";
+
+export function verifyAccessToken(token) {
+  return jwt.verify(token, process.env.JWT_SECRET, {
+    algorithms: ["HS256"],
+    issuer: "cybersec-academy",
+    audience: "academy-api",
+  });
+}
+```
+
+<Callout type="warning" title="Jangan percaya header algoritma">
+Penyerang dapat mengubah header menjadi `alg: none` atau algoritma yang lemah. Server harus menetapkan daftar algoritma yang diizinkan, bukan mengikuti nilai dari token.
+</Callout>
+
+Untuk sistem terdistribusi, pertimbangkan kunci asimetris dan rotasi `kid` melalui JWKS internal. Simpan rahasia di secret manager dan audit penggunaannya.
+
+## RBAC sederhana yang dapat diuji
+
+```typescript
+type Role = "student" | "instructor" | "admin";
+
+const permissions = {
+  student: ["module:read", "quiz:submit"],
+  instructor: ["module:read", "module:write", "quiz:grade"],
+  admin: ["user:manage", "audit:read"],
+} as const;
+
+export function can(role: Role, action: string): boolean {
+  return (permissions[role] as readonly string[]).includes(action);
+}
+```
+
+RBAC membantu menjawab izin tingkat fungsi. Namun kepemilikan objek tetap harus diperiksa. Seorang instruktur boleh mengubah modul, tetapi tidak semua modul milik instruktur lain kecuali kebijakan memang mengizinkan.
+
+## Hardening API
+
+- Validasi skema request dan tolak field yang tidak dikenal.
+- Terapkan rate limit per pengguna dan per IP untuk endpoint sensitif.
+- Gunakan `401` untuk belum terautentikasi dan `403` untuk tidak berwenang.
+- Hindari pesan error yang membedakan "tidak ada" dan "bukan milikmu" secara berlebihan.
+- Catat kegagalan otorisasi sebagai sinyal deteksi.
+- Uji dengan matriks peran: anonim, user, user lain, admin, dan akun nonaktif.
+- Terapkan dependency dan secret scanning di pipeline.
+
+## Latihan
+
+Ambil API contoh dengan endpoint `/invoices/:id`. Buat dua akun uji, lalu pastikan akun pertama tidak dapat membaca invoice akun kedua. Uji juga akses tanpa token, token kedaluwarsa, dan token dengan signature yang diubah. Perbaiki setiap kasus di sisi server.
+
+## Yang perlu diingat
+
+- Otorisasi harus dicek per permintaan dan per objek.
+- IDOR adalah bug otorisasi, bukan bug UI.
+- JWT tidak menyembunyikan data; payload dapat dibaca.
+- Peran dan kepemilikan adalah dua lapisan yang berbeda.

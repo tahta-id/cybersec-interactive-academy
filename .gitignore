@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+.env
+.env*.local
+*.pdf
+pdf_full.txt
+__pycache__/
+*.py[cod]
+.venv/
+docker-labs/sqli-lab/lab.db

@@ -1,0 +1,132 @@
+Privilege escalation adalah tahap setelah penyerang mendapatkan pijakan awal. Ia mencari miskonfigurasi yang membuka jalan dari pengguna biasa ke hak yang lebih tinggi. Defender perlu memahami jalur ini agar dapat menutupnya, bukan untuk mencoba menembus sistem orang lain.
+
+## Dari pijakan awal ke kontrol penuh
+
+Setelah akses awal, penyerang biasanya melakukan enumerasi: akun, layanan, izin, cron, kredensial yang tersimpan, dan konfigurasi kontainer. Jalur eskalasi yang umum berakar pada:
+
+| Miskonfigurasi | Mengapa berbahaya | Kontrol defensif |
+| --- | --- | --- |
+| `sudo` NOPASSWD untuk shell/editor | Setara akses root tanpa validasi | Audit sudoers, batasi perintah |
+| Biner SUID tidak lazim | Dieksekusi dengan hak pemilik | Inventaris dan baseline SUID |
+| Cron/systemd unit dapat ditulis | Skrip pengguna berjalan sebagai root | Izin berkas dan ownership ketat |
+| Secret di environment atau repositori | Kredensial langsung dipakai | Secret manager dan rotasi |
+| Container privileged atau socket host | Isolasi container runtuh | Least privilege runtime |
+| Direktori world-writable | Penanaman file atau library | Audit permission berkala |
+
+<Callout type="danger" title="Defensive scope">
+Jangan menjalankan skrip eksploitasi otomatis pada sistem yang bukan milikmu. Untuk latihan, gunakan virtual machine atau container lokal yang terisolasi dan dapat dihapus.
+</Callout>
+
+## Audit lokal yang aman
+
+<CommandBlock
+  title="host-audit"
+  code={`$ sudo -l
+$ find / -perm -4000 -type f 2>/dev/null
+$ getcap -r / 2>/dev/null
+$ systemctl list-timers --all
+$ find /etc/cron* -type f -perm /o+w 2>/dev/null
+# simpan hasil sebagai baseline, lalu bandingkan secara berkala`}
+/>
+
+Jangan hanya mencari "yang aneh"; bangun baseline. Perubahan pada daftar SUID, sudoers, capability, dan unit yang berjalan adalah sinyal yang jauh lebih kuat daripada daftar panjang tanpa konteks.
+
+## Container: isolasi yang perlu dirawat
+
+Container berbagi kernel host. Isolasi bergantung pada namespace, cgroup, capability, dan konfigurasi runtime. Root di dalam container tidak otomatis root di host, tetapi konfigurasi yang salah dapat membuat batas itu tidak berarti.
+
+<Callout type="warning" title="Docker socket adalah kunci kerajaan">
+Me-mount `/var/run/docker.sock` ke container memberi akses untuk membuat container privileged atau menyentuh filesystem host. Perlakukan socket ini seperti akses root.
+</Callout>
+
+## Compose rentan vs aman
+
+<CodeDiffViewer
+  title="Konfigurasi runtime kontainer"
+  vulnerable={{
+    filename: "docker-compose.yml",
+    language: "yaml",
+    code: `services:
+  api:
+    image: myapp:latest
+    ports:
+      - "0.0.0.0:8080:8080"
+    privileged: true
+    user: root
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /:/host
+`,
+  }}
+  secure={{
+    filename: "docker-compose.yml",
+    language: "yaml",
+    code: `services:
+  api:
+    image: myapp:1.4.2
+    ports:
+      - "127.0.0.1:8080:8080"
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - app-data:/app/data
+
+volumes:
+  app-data:
+`,
+  }}
+/>
+
+<Callout type="info" title="Tidak semua aplikasi bisa read-only">
+Beberapa aplikasi menulis ke direktori kerja. Solusinya bukan memberi akses root, melainkan memisahkan direktori tulis dengan volume atau `tmpfs` yang sempit, serta memastikan process berjalan sebagai non-root.
+</Callout>
+
+## Image minimal dan non-root
+
+```dockerfile
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM node:22-alpine
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build /app/.next/standalone ./
+COPY --from=build /app/.next/static ./.next/static
+USER 10001:10001
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+
+Praktik tambahan:
+
+- Pin image berdasarkan digest untuk reproducibility.
+- Scan image dan hasilkan SBOM di pipeline.
+- Jangan menyimpan secret di layer image.
+- Gunakan network policy untuk membatasi komunikasi antar-service.
+- Batasi `cap_add` hanya pada capability yang benar-benar dibutuhkan.
+- Aktifkan seccomp/AppArmor profil yang sesuai.
+
+## Deteksi dan respons
+
+Sinyal yang layak dipantau antara lain container berjalan sebagai privileged, mount socket Docker, `exec` interaktif ke container produksi, perubahan image yang tidak melalui pipeline, dan proses yang tiba-tiba membuka shell. Korelasikan dengan log deployment dan audit Kubernetes.
+
+## Latihan
+
+Jalankan `docker inspect` pada container lab dan catat user, capability, mount, serta network mode. Bandingkan dengan daftar kebutuhan aplikasi. Tulis rekomendasi konkret untuk menghapus satu hak yang tidak perlu.
+
+## Yang perlu diingat
+
+- Privilege escalation sering berawal dari konfigurasi, bukan zero-day.
+- Baseline memudahkan deteksi perubahan.
+- Container adalah batas yang perlu dikonfigurasi dengan benar.
+- Least privilege berlaku untuk user, proses, dan kernel capability.

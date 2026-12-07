@@ -1,0 +1,123 @@
+Server Linux yang baru dipasang adalah kanvas kosong, bukan benteng. Sebagian besar insiden berawal dari izin yang terlalu longgar, layanan yang tidak perlu, dan akses jarak jauh yang malas dikonfigurasi. Modul ini fokus pada pengurangan permukaan akses secara terukur.
+
+## Model izin Linux dalam satu menit
+
+Setiap berkas memiliki tiga kelompok pengguna: **owner**, **group**, dan **others**. Setiap kelompok dapat memiliki bit **read (4)**, **write (2)**, dan **execute (1)**.
+
+| Oktal | Izin | Arti umum |
+| --- | --- | --- |
+| 7 | rwx | Baca, tulis, eksekusi |
+| 6 | rw- | Baca dan tulis |
+| 5 | r-x | Baca dan eksekusi |
+| 4 | r-- | Baca saja |
+| 0 | --- | Tidak ada akses |
+
+<CommandBlock
+  title="permission-basics"
+  code={`$ ls -l /etc/passwd
+$ chmod 600 .env
+$ chown app:app .env
+$ find /srv/app -type f -perm /o+w
+# baris terakhir mencari berkas yang dapat ditulis semua pengguna`}
+/>
+
+<Callout type="warning" title="Hindari chmod 777">
+Izin 777 berarti siapa pun dapat mengubah berkas tersebut. Jika berkas itu dapat dieksekusi, penyerang yang sudah memiliki akses rendah dapat menanam kode dan menunggu proses lain menjalankannya.
+</Callout>
+
+## SUID, sudo, dan jalur eskalasi
+
+Bit **SUID** membuat program dieksekusi dengan hak pemilik berkas — sering kali `root`. Beberapa program membutuhkannya, tetapi setiap biner SUID adalah permukaan serangan yang harus diketahui dan dipantau.
+
+<CommandBlock
+  title="audit-privilege"
+  code={`$ sudo -l
+$ find / -perm -4000 -type f 2>/dev/null
+$ getcap -r / 2>/dev/null
+$ systemctl list-timers --all
+# dokumentasikan hasilnya sebagai baseline`}
+/>
+
+Fokus audit defensif:
+
+- Apakah biner SUID berasal dari paket resmi dan masih diperbarui?
+- Apakah ada entri `sudo` dengan `NOPASSWD` untuk perintah yang dapat membuka shell?
+- Apakah cron atau systemd timer berjalan dengan skrip yang dapat ditulis pengguna biasa?
+- Apakah capability kernel diberikan lebih luas dari kebutuhan?
+
+## SSH berbasis kunci dan root login
+
+SSH adalah pintu utama server. Autentikasi kunci lebih tahan brute force dibanding kata sandi, terutama bila passphrase dan pembatasan sumber diterapkan.
+
+<CodeDiffViewer
+  title="Hardening konfigurasi SSH"
+  vulnerable={{
+    filename: "/etc/ssh/sshd_config",
+    language: "text",
+    code: `PermitRootLogin yes
+PasswordAuthentication yes
+PermitEmptyPasswords yes
+X11Forwarding yes
+`,
+  }}
+  secure={{
+    filename: "/etc/ssh/sshd_config",
+    language: "text",
+    code: `PermitRootLogin no
+PasswordAuthentication no
+PermitEmptyPasswords no
+X11Forwarding no
+AllowUsers deploy admin
+MaxAuthTries 3
+`,
+  }}
+/>
+
+<CommandBlock
+  title="ssh-key-setup"
+  code={`$ ssh-keygen -t ed25519 -a 100 -C "nama@perangkat"
+$ ssh-copy-id deploy@server
+$ sudo sshd -t
+$ sudo systemctl reload ssh
+# sshd -t memvalidasi konfigurasi sebelum diterapkan`}
+/>
+
+Gunakan passphrase pada kunci privat. Simpan kunci di perangkat tepercaya, dan rotasi bila perangkat hilang. Untuk akses administratif, pertimbangkan bastion host atau akses berbasis identitas dengan sesi tercatat.
+
+## Firewall dengan kebijakan default-deny
+
+<CommandBlock
+  title="ufw-baseline"
+  code={`$ sudo ufw default deny incoming
+$ sudo ufw default allow outgoing
+$ sudo ufw allow OpenSSH
+$ sudo ufw enable
+$ sudo ufw status verbose
+`}
+/>
+
+<Callout type="danger" title="Jangan terkunci di luar server">
+Saat mengaktifkan firewall pada server remote, pastikan port SSH sudah diizinkan terlebih dahulu. Uji perubahan pada jendela maintenance dan siapkan akses konsol cadangan.
+</Callout>
+
+Buka hanya port yang benar-benar dibutuhkan. Jika sebuah layanan hanya diakses dari jaringan internal, batasi sumbernya, bukan hanya portnya.
+
+## Hardening sebagai kebiasaan
+
+- Terapkan patch keamanan secara rutin dan punya jalur rollback.
+- Nonaktifkan layanan yang tidak dipakai; setiap daemon adalah permukaan serangan.
+- Audit berkas world-writable, cron, systemd unit, dan sudoers setelah perubahan besar.
+- Kirim log autentikasi dan perubahan konfigurasi ke penyimpanan terpusat.
+- Terapkan least privilege pada akun layanan; jangan jalankan aplikasi sebagai root.
+- Uji backup restore, bukan hanya keberadaan backup.
+
+## Latihan
+
+Buat daftar seluruh layanan yang mendengarkan port di mesin lokal, lalu bandingkan dengan layanan yang benar-benar kamu butuhkan. Matikan satu layanan yang tidak perlu, dokumentasikan dampaknya, dan periksa ulang setelah reboot.
+
+## Yang perlu diingat
+
+- Izin berkas adalah kontrol keamanan, bukan detail administratif.
+- SUID dan sudo adalah jalur eskalasi yang wajib diaudit.
+- SSH sebaiknya berbasis kunci, tanpa root login langsung.
+- Firewall yang baik dimulai dari default-deny.

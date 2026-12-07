@@ -1,0 +1,109 @@
+Browser adalah lingkungan yang kaya tetapi tidak otomatis aman. Ia mengeksekusi JavaScript, menyimpan sesi, dan mempercayai banyak sinyal. Ketika aplikasi menyerahkan data yang tidak dipercaya ke mesin render, penyerang dapat membuat browser korban menjalankan instruksi yang tidak diinginkan.
+
+## Tiga wajah XSS
+
+| Jenis | Sumber payload | Titik eksekusi | Contoh |
+| --- | --- | --- | --- |
+| **Stored** | Disimpan di server | Halaman yang menampilkan data | Komentar forum berisi skrip |
+| **Reflected** | Parameter permintaan | Respons yang langsung dirender | Link berisi payload di query string |
+| **DOM-based** | Sumber di browser | JavaScript yang menulis ke DOM | `innerHTML` menerima data URL |
+
+Dampak XSS mencakup pencurian sesi, perubahan tampilan, aksi atas nama korban, dan pengalihan ke situs berbahaya. Jika cookie sesi dapat dibaca JavaScript, dampaknya bisa langsung.
+
+## Encoding sesuai konteks
+
+Pertahanan utama adalah **output encoding**: memastikan data yang tidak dipercaya ditampilkan sebagai teks, bukan markup. Konteksnya penting — HTML body, atribut, URL, CSS, dan JavaScript memerlukan perlakuan berbeda.
+
+<CodeDiffViewer
+  title="Merender nama pengguna di halaman"
+  vulnerable={{
+    filename: "app.js",
+    language: "javascript",
+    code: `const params = new URLSearchParams(window.location.search);
+const name = params.get("name") ?? "tamu";
+
+// BAHAYA: data URL dijadikan HTML mentah
+document.querySelector("#greeting").innerHTML =
+  "<h1>Halo, " + name + "</h1>";
+`,
+  }}
+  secure={{
+    filename: "app.js",
+    language: "javascript",
+    code: `const params = new URLSearchParams(window.location.search);
+const name = params.get("name") ?? "tamu";
+
+// AMAN: data diperlakukan sebagai teks
+const heading = document.createElement("h1");
+heading.textContent = "Halo, " + name;
+document.querySelector("#greeting").replaceChildren(heading);
+`,
+  }}
+/>
+
+<Callout type="info" title="Bila memang perlu HTML">
+Jika aplikasi harus menampilkan HTML dari pengguna, lewatkan melalui sanitizer yang terpelihara dan pahami konfigurasinya. Hindari membangun sanitizer sendiri. Bahkan setelah sanitasi, CSP tetap berguna sebagai lapisan kedua.
+</Callout>
+
+## Content Security Policy
+
+CSP membatasi sumber skrip, gaya, gambar, dan frame yang boleh dimuat browser. Ini bukan pengganti encoding, tetapi dapat mengurangi dampak bila ada celah.
+
+```http
+Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
+```
+
+Untuk aplikasi yang memerlukan skrip inline, gunakan nonce atau hash, bukan `'unsafe-inline'`. Terapkan CSP dalam mode report-only terlebih dahulu, kumpulkan pelanggaran, lalu aktifkan secara bertahap.
+
+## Cookie sesi yang tahan dicuri
+
+| Atribut | Fungsi | Catatan |
+| --- | --- | --- |
+| `HttpOnly` | Menyembunyikan cookie dari JavaScript | Mengurangi dampak XSS pencurian sesi |
+| `Secure` | Hanya dikirim melalui HTTPS | Wajib untuk cookie sesi produksi |
+| `SameSite=Lax` | Membatasi pengiriman lintas situs | Pilihan aman untuk banyak aplikasi |
+| `SameSite=Strict` | Tidak dikirim pada navigasi lintas situs | Paling ketat, bisa memengaruhi UX |
+| `SameSite=None` | Mengizinkan lintas situs | Wajib disertai `Secure` |
+| `__Host-` prefix | Mengunci scope cookie | Membatasi path dan atribut |
+
+Contoh header:
+
+```http
+Set-Cookie: session=TOKEN; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600
+```
+
+<Callout type="warning" title="Atribut cookie bukan otorisasi">
+Cookie yang aman tetap dapat dipakai penyerang jika sesi dibajak melalui mekanisme lain. Validasi sesi di server, rotasi token setelah login, dan terapkan batas waktu yang wajar.
+</Callout>
+
+## CSRF: memanfaatkan sesi yang sudah ada
+
+CSRF membuat browser korban mengirim permintaan yang tidak diinginkan dengan cookie sesi yang valid. Untuk aksi yang mengubah state, gunakan token CSRF yang terikat ke sesi, periksa `Origin`/`Referer` sebagai lapisan tambahan, dan hindari perubahan state melalui `GET`.
+
+`SameSite` membantu, tetapi tidak menggantikan token CSRF pada semua alur. Aksi berdampak tinggi seperti perubahan email, transfer, atau pembuatan API key sebaiknya meminta konfirmasi ulang.
+
+## CORS bukan pengganti autentikasi
+
+CORS mengatur apakah JavaScript dari origin A boleh membaca respons dari origin B. Konfigurasi permisif seperti `Access-Control-Allow-Origin: *` membuka akses lintas situs, bukan memberikan autentikasi. Server tetap harus memeriksa identitas dan izin pengguna pada setiap permintaan.
+
+Jika memakai credentials, origin harus eksplisit dan tidak boleh wildcard. Jangan mencerminkan `Origin` secara membabi buta tanpa allowlist.
+
+## Checklist client-side
+
+- Encode seluruh output sesuai konteks; jangan pernah memakai `innerHTML` untuk data pengguna.
+- Terapkan CSP yang ketat dan pantau laporan pelanggaran.
+- Set `HttpOnly`, `Secure`, dan `SameSite` pada cookie sesi.
+- Gunakan token CSRF untuk aksi yang mengubah state.
+- Batasi CORS ke origin yang benar-benar diperlukan.
+- Terapkan dependency scanning untuk library frontend.
+
+## Latihan
+
+Buat halaman uji lokal yang menampilkan parameter `name` dari query string. Render dengan `textContent`, lalu bandingkan dengan `innerHTML` di lingkungan lab milikmu. Amati perbedaan DOM tanpa menggunakan payload berbahaya terhadap sistem orang lain.
+
+## Yang perlu diingat
+
+- XSS adalah masalah output encoding, bukan hanya validasi input.
+- CSP mengurangi dampak, tetapi tidak memperbaiki bug dasar.
+- Cookie yang aman mengurangi blast radius pencurian sesi.
+- CSRF dan CORS mengatur perilaku lintas situs, bukan identitas pengguna.

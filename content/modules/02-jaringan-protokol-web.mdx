@@ -1,0 +1,115 @@
+Satu klik pada tautan memicu rantai kerja yang melibatkan DNS, TCP, TLS, HTTP, dan banyak layanan di belakang layar. Memahami rantai ini membuatmu mampu membaca gejala, memisahkan masalah aplikasi dari masalah jaringan, dan mengenali titik penyadapan.
+
+## Perjalanan satu permintaan HTTPS
+
+1. **Resolusi DNS** — browser mencari alamat IP untuk nama domain.
+2. **Koneksi TCP** — client dan server menyepakati koneksi melalui tiga langkah handshake.
+3. **TLS handshake** — identitas server diverifikasi dan kunci sesi disepakati.
+4. **Permintaan HTTP** — browser mengirim method, path, header, dan cookie.
+5. **Respons HTTP** — server mengembalikan status, header, dan body yang kemudian dirender browser.
+
+Jika salah satu tahap gagal, pesan error browser sering menunjuk ke tahap tersebut. Belajar membaca tahapnya menghemat banyak waktu debugging.
+
+## DNS: peta nama ke alamat
+
+DNS menerjemahkan nama yang manusia ingat menjadi alamat IP. Selain record **A/AAAA**, ada beberapa record yang penting untuk keamanan:
+
+| Record | Fungsi | Catatan keamanan |
+| --- | --- | --- |
+| A / AAAA | Memetakan nama ke IPv4 / IPv6 | Perubahan tak terduga bisa menandakan takeover |
+| CNAME | Alias ke nama lain | Rantai alias yang menggantung berisiko diambil alih |
+| MX | Server email | SPF/DKIM/DMARC bergantung pada reputasi domain |
+| TXT | Verifikasi dan kebijakan | Sering memuat data sensitif atau petunjuk infrastruktur |
+| NS | Otoritas zona | Siapa yang benar-benar mengontrol DNS-mu? |
+
+<CommandBlock
+  title="query-dns"
+  code={`$ dig example.com A +short
+$ dig example.com NS +short
+# output bergantung pada konfigurasi domain saat ini`}
+/>
+
+## TCP/IP dalam empat lapisan
+
+| Lapisan | Contoh protokol | Fokus utama |
+| --- | --- | --- |
+| Application | HTTP, DNS, SSH | Data dan semantik aplikasi |
+| Transport | TCP, UDP, QUIC | Keandalan, port, kontrol aliran |
+| Internet | IP, ICMP | Pengalamatan dan routing |
+| Link | Ethernet, Wi-Fi | Akses ke media fisik |
+
+TCP menyediakan koneksi yang andal. Tiga langkah pembukaannya adalah **SYN**, **SYN-ACK**, dan **ACK**. Setelah koneksi terbentuk, data dapat mengalir dua arah. Sementara itu, UDP mengorbankan kepastian pengiriman demi latensi; QUIC di atas UDP membawa banyak koneksi web modern.
+
+## Anatomi HTTP
+
+Permintaan HTTP membawa informasi yang harus diperlakukan sebagai input tidak tepercaya oleh server:
+
+```http
+GET /login?next=/dashboard HTTP/1.1
+Host: academy.local
+Accept: text/html
+User-Agent: Mozilla/5.0
+Cookie: session=contoh-token
+```
+
+Respons yang baik membawa header keamanan yang jelas:
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+Content-Security-Policy: default-src 'self'
+X-Content-Type-Options: nosniff
+```
+
+<Callout type="info" title="HTTPS bukan obat segala hal">
+TLS melindungi data saat transit. HTTPS tidak mencegah SQL injection, XSS, broken access control, atau kebocoran data melalui log. Keamanan transport dan keamanan aplikasi adalah dua lapisan yang berbeda.
+</Callout>
+
+## TLS 1.3 secara ringkas
+
+TLS 1.3 mempersingkat negosiasi dan menghapus banyak algoritma lemah. Alurnya secara konseptual:
+
+1. Client mengirim **ClientHello** berisi versi, cipher suite, dan key share.
+2. Server membalas **ServerHello** beserta sertifikat dan key share-nya.
+3. Client memverifikasi sertifikat terhadap certificate authority dan nama host.
+4. Kedua pihak menurunkan kunci sesi; seluruh data aplikasi dienkripsi.
+5. Sesi dapat dilanjutkan dengan **session ticket** tanpa handshake penuh.
+
+Sertifikat yang valid menjawab pertanyaan "apakah saya berbicara dengan server yang benar?", bukan "apakah server ini aman?".
+
+## Membaca lalu lintas dengan tcpdump
+
+Capture hanya pada sistem dan antarmuka milikmu. Gunakan filter yang sempit agar mudah dianalisis.
+
+<CommandBlock
+  title="packet-capture"
+  code={`$ sudo tcpdump -i lo -n port 8080
+$ sudo tcpdump -i any -n -c 20 'tcp port 443'
+$ sudo tcpdump -i lo -n -w capture.pcap 'tcp port 8080'
+# buka capture.pcap di Wireshark untuk analisis lebih dalam`}
+/>
+
+Di Wireshark, filter tampilan yang sering berguna:
+
+| Kebutuhan | Display filter |
+| --- | --- |
+| Hanya HTTP | `http` |
+| Handshake TLS | `tls.handshake` |
+| DNS | `dns` |
+| Alamat tertentu | `ip.addr == 127.0.0.1` |
+
+<Callout type="warning" title="Privasi dan izin">
+Tangkapan paket dapat memuat cookie, token, dan data pribadi. Simpan hanya selama diperlukan, jangan bagikan sembarangan, dan jangan pernah menangkap lalu lintas orang lain tanpa izin.
+</Callout>
+
+## Latihan
+
+Jalankan server lokal sederhana, akses melalui browser, lalu tangkap lalu lintas loopback selama beberapa detik. Identifikasi DNS lookup (jika ada), handshake TCP, dan permintaan HTTP. Setelah itu, akses melalui HTTPS dan perhatikan bahwa isi permintaan tidak lagi terbaca sebagai teks biasa.
+
+## Yang perlu diingat
+
+- DNS, TCP, TLS, dan HTTP bekerja berlapis; isolasi masalah per lapisan.
+- HSTS memaksa HTTPS, tetapi tidak menggantikan validasi sertifikat.
+- tcpdump adalah alat diagnosis, bukan alat penyadapan.
+- Pahami normal behavior sebelum mencari anomali.

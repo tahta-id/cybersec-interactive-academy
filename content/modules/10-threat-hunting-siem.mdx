@@ -1,0 +1,102 @@
+Threat hunting adalah proses aktif mencari aktivitas berbahaya yang belum ditangkap oleh alert. Ia dimulai dari hipotesis, bukan dari menyalakan semua aturan dan berharap ada yang benar. Tujuannya bukan menambah kebisingan, melainkan menghasilkan deteksi yang dapat diuji dan dipertahankan.
+
+## Loop hunting yang disiplin
+
+1. **Hipotesis** — rumuskan perilaku spesifik yang ingin dibuktikan, berdasarkan threat model, intelijen, atau MITRE ATT&CK.
+2. **Data** — pastikan log yang relevan tersedia, lengkap, dan memiliki zona waktu yang konsisten.
+3. **Query** — cari pola pada data historis dengan batas waktu yang jelas.
+4. **Triase** — pisahkan aktivitas sah, false positive, dan sinyal nyata.
+5. **Deteksi** — ubah temuan menjadi aturan yang dapat dijalankan otomatis.
+6. **Tuning** — ukur tingkat positif palsu dan perbaiki kondisi.
+7. **Dokumentasi** — catat asumsi, data, dan hasil agar dapat diulang.
+
+## Sumber log yang saling melengkapi
+
+| Sumber | Contoh field | Nilai investigasi |
+| --- | --- | --- |
+| Web server | IP, path, status, user-agent | Pola scanning, eksploitasi, akses abnormal |
+| Identity provider | User, IP, hasil login, MFA | Brute force, impossible travel, token abuse |
+| Endpoint/EDR | Proses, parent, command line, hash | Execution, persistence, lateral movement |
+| Cloud audit | Principal, action, resource | Perubahan izin, akses bucket, ekspor data |
+| Aplikasi | User ID, aksi, objek | IDOR, perubahan data sensitif, error otorisasi |
+
+Satu log jarang cukup. Nilai deteksi meningkat ketika web, identitas, dan endpoint dapat dikorelasikan melalui waktu dan identifier yang sama.
+
+## Menulis Sigma rule
+
+Sigma adalah format vendor-agnostic untuk mendeskripsikan deteksi log. Aturan yang baik memiliki konteks yang cukup, tetapi tidak terlalu sempit hingga mudah dilewati.
+
+<CodeDiffViewer
+  title="Kualitas aturan deteksi"
+  vulnerable={{
+    filename: "failed-login.yml",
+    language: "yaml",
+    code: `title: Suspicious Login
+detection:
+  selection:
+    EventID: 4625
+  condition: selection
+level: critical
+`,
+  }}
+  secure={{
+    filename: "failed-login.yml",
+    language: "yaml",
+    code: `title: Excessive Failed Logons From Single Source
+id: 4f2a6c8e-2d1b-4a7e-9f30-8c1d2e3a4b5c
+status: experimental
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4625
+  timeframe: 10m
+  condition: selection | count() by IpAddress > 10
+falsepositives:
+  - Vulnerability scanner internal
+  - Pengguna lupa kata sandi berulang
+level: high
+`,
+  }}
+/>
+
+<Callout type="info" title="Mengapa versi kiri buruk?">
+Aturan pertama akan berbunyi pada setiap kegagalan login, termasuk salah ketik kata sandi. Tanpa ambang, pengelompokan, dan konteks false positive, analis akan kewalahan dan mulai mengabaikan alert.
+</Callout>
+
+Aturan yang baik mencantumkan `id`, `status`, `logsource`, `falsepositives`, dan tingkat keparahan yang proporsional. Uji konversi ke query SIEM dan validasi pada data historis sebelum mengaktifkannya.
+
+## Korelasi lintas sumber
+
+Sinyal sederhana menjadi jauh lebih kuat ketika digabungkan:
+
+| Pola | Kemungkinan makna |
+| --- | --- |
+| Lonjakan 401/403 pada endpoint login | Brute force atau credential stuffing |
+| Kegagalan login diikuti satu login sukses dari IP yang sama | Akun berhasil ditebak |
+| Login sukses dari negara baru, diikuti akses massal | Account takeover |
+| Proses `curl` atau `wget` yang dijalankan web server | Web shell atau eksploitasi |
+| Perubahan kebijakan IAM di luar jam kerja | Persistence atau privilege escalation |
+
+Bangun timeline yang menggabungkan sumber, lalu cari urutan sebab-akibat. Deteksi yang baik sering lahir dari pertanyaan "apa yang seharusnya terjadi setelah ini?".
+
+## Tuning dan pengujian
+
+- Ukur jumlah alert per hari dan rasio false positive sebelum menaikkan severity.
+- Simulasikan teknik ATT&CK di lab untuk memastikan deteksi menyala.
+- Uji juga aktivitas admin yang sah agar tidak memblokir operasi.
+- Simpan aturan sebagai kode, review lewat pull request, dan beri versi.
+- Tinjau aturan yang tidak pernah menyala; mungkin logsource-nya rusak.
+- Dokumentasikan playbook triase untuk setiap alert berisiko tinggi.
+
+## Latihan
+
+Ambil sampel log fiktif: 30 kegagalan login dari satu IP dalam 10 menit, diikuti satu login sukses. Tulis hipotesis, kueri, dan langkah triase. Lalu tulis aturan Sigma yang menangkap pola tersebut tanpa memicu alarm pada satu salah ketik kata sandi.
+
+## Yang perlu diingat
+
+- Hunting dimulai dari hipotesis, bukan dari alat.
+- Aturan tanpa konteks menghasilkan kelelahan alert.
+- Korelasi lintas sumber meningkatkan keyakinan.
+- Deteksi adalah produk yang perlu diuji dan dirawat.
