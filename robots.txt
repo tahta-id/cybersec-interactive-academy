@@ -1,0 +1,4 @@
+User-Agent: *
+Allow: /
+
+Sitemap: https://tahta-id.github.io/cybersec-interactive-academy/sitemap.xml
